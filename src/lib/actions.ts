@@ -14,7 +14,7 @@ import {
   addDoc,
 } from 'firebase/firestore';
 
-const TRAINEES_COLLECTION = 'trainees';
+const TRAINEES_COLLECTION = 'users';
 const PAIRS_COLLECTION = 'pairs';
 
 // --- Data Seeding ---

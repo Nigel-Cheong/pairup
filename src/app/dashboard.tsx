@@ -7,6 +7,7 @@ import {
   matchTraineesAction,
   generateInviteAction,
   clearData,
+  getTrainees
 } from '@/lib/actions';
 import type { Trainee, Pair } from '@/types';
 import { useToast } from '@/hooks/use-toast';
@@ -49,6 +50,7 @@ import {
   PlusCircle,
   Wand2,
   Trash2,
+  Database,
 } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 
@@ -69,6 +71,7 @@ export function Dashboard({ initialTrainees, initialPairs }: DashboardProps) {
   const [isMatching, startMatchingTransition] = useTransition();
   const [isGenerating, startGeneratingTransition] = useTransition();
   const [isClearing, startClearingTransition] = useTransition();
+  const [isReading, startReadingTransition] = useTransition();
   const [selectedPair, setSelectedPair] = useState<Pair | null>(null);
   const [generatedEmail, setGeneratedEmail] = useState<string>('');
 
@@ -83,6 +86,28 @@ export function Dashboard({ initialTrainees, initialPairs }: DashboardProps) {
 
   const handleRefresh = () => {
     router.refresh();
+  };
+  
+  const handleReadFromDB = () => {
+    startReadingTransition(async () => {
+      console.log('Reading from Firestore...');
+      const result = await getTrainees();
+      if (result.trainees) {
+        console.log('--- Firestore Data ---');
+        console.table(result.trainees);
+        toast({
+          title: 'Data Read Successfully',
+          description: `Found ${result.trainees.length} trainees. Check the browser console.`,
+        });
+      } else {
+        console.error('Error reading from Firestore:', result.error);
+        toast({
+          title: 'Error Reading Data',
+          description: result.error || 'Could not read from the database.',
+          variant: 'destructive',
+        });
+      }
+    });
   };
 
   const handleSeed = () => {
@@ -217,6 +242,14 @@ export function Dashboard({ initialTrainees, initialPairs }: DashboardProps) {
             <Wand2 />
           )}
           Match Trainees
+        </Button>
+         <Button onClick={handleReadFromDB} disabled={isReading} variant="outline">
+          {isReading ? (
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          ) : (
+            <Database />
+          )}
+          Read Database
         </Button>
          {hasData && (
           <Button onClick={handleClear} disabled={isClearing} variant="destructive">
