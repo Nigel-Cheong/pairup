@@ -16,7 +16,7 @@ const firebaseConfig: FirebaseOptions = {
 
 // Initialize Firebase
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
-const db = getFirestore(app);
+const db = getFirestore(app, 'pairup');
 const storage = getStorage(app);
 
 export { app, db, storage };
