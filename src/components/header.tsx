@@ -1,4 +1,5 @@
 import { PairUpIcon } from "@/components/icons";
+import { Button } from "@/components/ui/button";
 
 export function Header() {
   return (
@@ -8,6 +9,9 @@ export function Header() {
         <h1 className="text-2xl font-bold tracking-tight text-foreground">
           PairUp
         </h1>
+      </div>
+      <div className="ml-auto">
+        <Button variant="outline">Sign in with Google</Button>
       </div>
     </header>
   );
