@@ -42,11 +42,11 @@ export async function seedDatabase(): Promise<{ success: boolean; message: strin
     const traineesToCreate: TraineeData[] = [];
     const usedNames = new Set<string>();
 
-    while(traineesToCreate.length < 50) {
+    while(traineesToCreate.length < 5) {
       const name = getRandomName();
       if (!usedNames.has(name)) {
         usedNames.add(name);
-        const group = traineesToCreate.length < 25 ? 'Group A' : 'Group B';
+        const group = traineesToCreate.length < 3 ? 'Group A' : 'Group B';
         const email = `${name.toLowerCase().replace(' ', '.')}@example.com`;
         traineesToCreate.push({ name, email, group, isPaired: false });
       }
@@ -58,7 +58,7 @@ export async function seedDatabase(): Promise<{ success: boolean; message: strin
     });
 
     await batch.commit();
-    return { success: true, message: 'Database seeded with 50 trainees.' };
+    return { success: true, message: 'Database seeded with 5 trainees.' };
   } catch (error) {
     console.error('Error seeding database:', error);
     return { success: false, message: `Failed to seed database: ${error instanceof Error ? error.message : 'Unknown error'}` };
