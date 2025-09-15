@@ -11,6 +11,7 @@ import {
   writeBatch,
   doc,
   limit,
+  addDoc,
 } from 'firebase/firestore';
 
 const TRAINEES_COLLECTION = 'trainees';
@@ -38,7 +39,6 @@ export async function seedDatabase(): Promise<{ success: boolean; message: strin
       return { success: false, message: 'Database already contains data. Seeding aborted.' };
     }
 
-    const batch = writeBatch(db);
     const traineesToCreate: TraineeData[] = [];
     const usedNames = new Set<string>();
 
@@ -52,12 +52,10 @@ export async function seedDatabase(): Promise<{ success: boolean; message: strin
       }
     }
 
-    traineesToCreate.forEach((trainee) => {
-      const newDocRef = doc(traineesRef);
-      batch.set(newDocRef, trainee);
-    });
+    for (const trainee of traineesToCreate) {
+      await addDoc(traineesRef, trainee);
+    }
 
-    await batch.commit();
     return { success: true, message: 'Database seeded with 5 trainees.' };
   } catch (error) {
     console.error('Error seeding database:', error);
