@@ -1,10 +1,13 @@
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /trainees/{traineeId} {
-      allow read, write: if true;
-    }
-    match /pairs/{pairId} {
+    // Allow read/write access to all documents
+    // for developers to get started quickly.
+    // WARNING: This is not secure. You should secure your database
+    // before deploying to production.
+    // See https://firebase.google.com/docs/firestore/security/get-started
+    match /{document=**} {
       allow read, write: if true;
     }
   }
