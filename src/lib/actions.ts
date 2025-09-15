@@ -65,6 +65,27 @@ export async function seedDatabase(): Promise<{ success: boolean; message: strin
   }
 }
 
+// --- Data Clearing ---
+export async function clearData(): Promise<{ success: boolean; message: string }> {
+  try {
+    const batch = writeBatch(db);
+    const traineesRef = collection(db, TRAINEES_COLLECTION);
+    const traineesSnapshot = await getDocs(traineesRef);
+    traineesSnapshot.docs.forEach((doc) => batch.delete(doc.ref));
+
+    const pairsRef = collection(db, PAIRS_COLLECTION);
+    const pairsSnapshot = await getDocs(pairsRef);
+    pairsSnapshot.docs.forEach((doc) => batch.delete(doc.ref));
+
+    await batch.commit();
+    return { success: true, message: 'All trainees and pairs have been cleared.' };
+  } catch (error) {
+    console.error('Error clearing data:', error);
+    return { success: false, message: `Failed to clear data: ${error instanceof Error ? error.message : 'Unknown error'}` };
+  }
+}
+
+
 // --- Data Fetching ---
 
 export async function getTrainees(): Promise<{ trainees: Trainee[] | null; error: string | null; }> {

@@ -6,6 +6,7 @@ import {
   seedDatabase,
   matchTraineesAction,
   generateInviteAction,
+  clearData,
 } from '@/lib/actions';
 import type { Trainee, Pair } from '@/types';
 import { useToast } from '@/hooks/use-toast';
@@ -47,6 +48,7 @@ import {
   Send,
   PlusCircle,
   Wand2,
+  Trash2,
 } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 
@@ -66,6 +68,7 @@ export function Dashboard({ initialTrainees, initialPairs }: DashboardProps) {
   const [isSeeding, startSeedingTransition] = useTransition();
   const [isMatching, startMatchingTransition] = useTransition();
   const [isGenerating, startGeneratingTransition] = useTransition();
+  const [isClearing, startClearingTransition] = useTransition();
   const [selectedPair, setSelectedPair] = useState<Pair | null>(null);
   const [generatedEmail, setGeneratedEmail] = useState<string>('');
 
@@ -85,6 +88,20 @@ export function Dashboard({ initialTrainees, initialPairs }: DashboardProps) {
   const handleSeed = () => {
     startSeedingTransition(async () => {
       const result = await seedDatabase();
+      toast({
+        title: result.success ? 'Success' : 'Error',
+        description: result.message,
+        variant: result.success ? 'default' : 'destructive',
+      });
+      if (result.success) {
+        handleRefresh();
+      }
+    });
+  };
+  
+  const handleClear = () => {
+    startClearingTransition(async () => {
+      const result = await clearData();
       toast({
         title: result.success ? 'Success' : 'Error',
         description: result.message,
@@ -178,6 +195,7 @@ export function Dashboard({ initialTrainees, initialPairs }: DashboardProps) {
   };
   
   const unpairedTraineesCount = trainees.filter(t => !t.isPaired).length;
+  const hasData = trainees.length > 0 || pairs.length > 0;
 
   return (
     <>
@@ -200,6 +218,16 @@ export function Dashboard({ initialTrainees, initialPairs }: DashboardProps) {
           )}
           Match Trainees
         </Button>
+         {hasData && (
+          <Button onClick={handleClear} disabled={isClearing} variant="destructive">
+            {isClearing ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <Trash2 />
+            )}
+            Clear Data
+          </Button>
+        )}
       </div>
       <Tabs defaultValue="trainees" className="w-full">
         <TabsList className="grid w-full grid-cols-2 md:w-[400px]">
