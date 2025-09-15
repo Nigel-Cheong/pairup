@@ -53,7 +53,7 @@ export async function seedDatabase(): Promise<{ success: boolean; message: strin
     }
 
     for (const trainee of traineesToCreate) {
-      await addDoc(traineesRef, trainee);
+      await addDoc(collection(db, TRAINEES_COLLECTION), trainee);
     }
 
     return { success: true, message: 'Database seeded with 5 trainees.' };
