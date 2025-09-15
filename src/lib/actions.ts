@@ -19,16 +19,6 @@ const PAIRS_COLLECTION = 'pairs';
 
 // --- Data Seeding ---
 
-// Simple list of names for seeding purposes to avoid extra dependencies.
-const firstNames = ['Amelia', 'Benjamin', 'Chloe', 'Daniel', 'Emily', 'Finn', 'Grace', 'Henry', 'Isabella', 'Jack', 'Katherine', 'Liam', 'Mia', 'Noah', 'Olivia', 'Penelope', 'Quinn', 'Riley', 'Sophia', 'Thomas', 'Uma', 'Violet', 'William', 'Xavier', 'Yara', 'Zoe'];
-const lastNames = ['Smith', 'Johnson', 'Williams', 'Brown', 'Jones', 'Garcia', 'Miller', 'Davis', 'Rodriguez', 'Martinez', 'Hernandez', 'Lopez', 'Gonzalez', 'Wilson', 'Anderson', 'Thomas', 'Taylor', 'Moore', 'Jackson', 'Martin', 'Lee', 'Perez', 'Thompson', 'White', 'Harris', 'Sanchez'];
-
-function getRandomName() {
-  const firstName = firstNames[Math.floor(Math.random() * firstNames.length)];
-  const lastName = lastNames[Math.floor(Math.random() * lastNames.length)];
-  return `${firstName} ${lastName}`;
-}
-
 export async function seedDatabase(): Promise<{ success: boolean; message: string }> {
   try {
     const traineesRef = collection(db, TRAINEES_COLLECTION);
@@ -39,24 +29,16 @@ export async function seedDatabase(): Promise<{ success: boolean; message: strin
       return { success: false, message: 'Database already contains data. Seeding aborted.' };
     }
 
-    const traineesToCreate: TraineeData[] = [];
-    const usedNames = new Set<string>();
-
-    while(traineesToCreate.length < 5) {
-      const name = getRandomName();
-      if (!usedNames.has(name)) {
-        usedNames.add(name);
-        const group = traineesToCreate.length < 3 ? 'Group A' : 'Group B';
-        const email = `${name.toLowerCase().replace(' ', '.')}@example.com`;
-        traineesToCreate.push({ name, email, group, isPaired: false });
-      }
-    }
+    const traineesToCreate: TraineeData[] = [
+      { name: 'Nigel', email: 'nigelcheong@google.com', group: 'PCA', isPaired: false },
+      { name: 'Jaz', email: 'jzlyn@google.com', group: 'DM', isPaired: false },
+    ];
 
     for (const trainee of traineesToCreate) {
       await addDoc(collection(db, TRAINEES_COLLECTION), trainee);
     }
 
-    return { success: true, message: 'Database seeded with 5 trainees.' };
+    return { success: true, message: 'Database seeded with 2 specific trainees.' };
   } catch (error) {
     console.error('Error seeding database:', error);
     return { success: false, message: `Failed to seed database: ${error instanceof Error ? error.message : 'Unknown error'}` };
@@ -122,8 +104,9 @@ export async function matchTraineesAction(): Promise<{ success: boolean; message
   try {
     const traineesRef = collection(db, TRAINEES_COLLECTION);
     
-    const groupAQuery = query(traineesRef, where('group', '==', 'Group A'), where('isPaired', '==', false));
-    const groupBQuery = query(traineesRef, where('group', '==', 'Group B'), where('isPaired', '==', false));
+    // To match Nigel (PCA) and Jaz (DM)
+    const groupAQuery = query(traineesRef, where('group', '==', 'PCA'), where('isPaired', '==', false));
+    const groupBQuery = query(traineesRef, where('group', '==', 'DM'), where('isPaired', '==', false));
 
     const [groupASnapshot, groupBSnapshot] = await Promise.all([
       getDocs(groupAQuery),
@@ -134,10 +117,10 @@ export async function matchTraineesAction(): Promise<{ success: boolean; message
     let groupB = groupBSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Trainee));
 
     if (groupA.length === 0 || groupB.length === 0) {
-      return { success: false, message: 'Not enough unpaired trainees to form new pairs.' };
+      return { success: false, message: 'Not enough unpaired trainees from PCA and DM to form new pairs.' };
     }
 
-    // Shuffle arrays to ensure random pairing
+    // Shuffle arrays to ensure random pairing if there were more people
     groupA.sort(() => 0.5 - Math.random());
     groupB.sort(() => 0.5 - Math.random());
 

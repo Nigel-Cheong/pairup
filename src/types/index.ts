@@ -2,7 +2,7 @@ export type Trainee = {
   id: string;
   name: string;
   email: string;
-  group: 'Group A' | 'Group B';
+  group: string;
   isPaired: boolean;
 };
 
