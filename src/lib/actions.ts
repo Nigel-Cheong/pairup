@@ -13,9 +13,30 @@ import {
   limit,
   addDoc,
 } from 'firebase/firestore';
+import { getOAuth2Client } from './google';
 
 const TRAINEES_COLLECTION = 'users';
 const PAIRS_COLLECTION = 'pairs';
+
+// --- Authentication ---
+
+export async function getGoogleAuthUrlAction(): Promise<{ url?: string; error?: string; }> {
+  try {
+    const oAuth2Client = getOAuth2Client();
+    const authUrl = oAuth2Client.generateAuthUrl({
+      access_type: 'offline', // 'offline' gets you a refresh token
+      prompt: 'consent', // Force consent screen to get refresh token every time. Remove in production.
+      scope: [
+        'https://www.googleapis.com/auth/calendar.events',
+        'https://www.googleapis.com/auth/userinfo.email',
+      ],
+    });
+    return { url: authUrl };
+  } catch (error) {
+    console.error('Error generating Google Auth URL:', error);
+    return { error: 'Failed to generate authentication URL.' };
+  }
+}
 
 // --- Data Seeding ---
 
