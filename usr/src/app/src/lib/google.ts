@@ -11,9 +11,9 @@ export function getOAuth2Client() {
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
   
   // Dynamically determine the redirect URI.
-  // Use the NEXT_PUBLIC_APP_URL if it's set (for cloud environments),
+  // Use APP_URL for server-side environments (like Cloud Workstations/Run),
   // otherwise default to localhost for local development.
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:9002';
+  const baseUrl = process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:9002';
   const redirectUri = `${baseUrl}/api/auth/callback/google`;
 
   if (!clientId || !clientSecret) {
