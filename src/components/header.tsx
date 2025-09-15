@@ -1,10 +1,15 @@
 'use client';
 
+import { useSearchParams } from 'next/navigation';
 import { PairUpIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { getGoogleAuthUrlAction } from "@/lib/actions";
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 
 export function Header() {
+  const searchParams = useSearchParams();
+  const userName = searchParams.get('name');
+  const userEmail = searchParams.get('email');
 
   const handleSignIn = async () => {
     const result = await getGoogleAuthUrlAction();
@@ -25,7 +30,16 @@ export function Header() {
         </h1>
       </div>
       <div className="ml-auto">
-        <Button variant="outline" onClick={handleSignIn}>Sign in with Google</Button>
+        {userName ? (
+          <div className="flex items-center gap-3">
+            <span className="text-sm font-medium text-foreground">Welcome, {userName.split(' ')[0]}</span>
+            <Avatar className="h-8 w-8">
+              <AvatarFallback>{userName.charAt(0)}</AvatarFallback>
+            </Avatar>
+          </div>
+        ) : (
+          <Button variant="outline" onClick={handleSignIn}>Sign in with Google</Button>
+        )}
       </div>
     </header>
   );

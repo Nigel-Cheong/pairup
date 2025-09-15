@@ -1,5 +1,6 @@
 import { getOAuth2Client } from '@/lib/google';
 import { NextResponse } from 'next/server';
+import { google } from 'googleapis';
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -17,13 +18,19 @@ export async function GET(request: Request) {
     const { tokens } = await oAuth2Client.getToken(code);
     oAuth2Client.setCredentials(tokens);
 
-    // In a real app, you would encrypt and store these tokens in a secure session or database
-    // associated with the user.
-    console.log('Access Token:', tokens.access_token);
-    console.log('Refresh Token:', tokens.refresh_token); // This is only sent on the first authorization
+    // Fetch user's profile information
+    const oauth2 = google.oauth2({
+      auth: oAuth2Client,
+      version: 'v2',
+    });
+    const { data: userInfo } = await oauth2.userinfo.get();
 
-    // For now, just redirect to the dashboard with a success message.
-    return NextResponse.redirect(new URL('/?auth=success', request.url));
+    // Redirect to the dashboard with user info in query parameters
+    const redirectUrl = new URL('/', request.url);
+    if (userInfo.name) redirectUrl.searchParams.set('name', userInfo.name);
+    if (userInfo.email) redirectUrl.searchParams.set('email', userInfo.email);
+
+    return NextResponse.redirect(redirectUrl);
   } catch (error) {
     console.error('Error exchanging authorization code for tokens:', error);
     return NextResponse.json(
