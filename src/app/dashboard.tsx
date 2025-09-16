@@ -73,7 +73,7 @@ export function Dashboard({ initialTrainees, initialPairs }: DashboardProps) {
   const [isClearing, startClearingTransition] = useTransition();
   const [selectedPair, setSelectedPair] = useState<Pair | null>(null);
   const [generatedEmail, setGeneratedEmail] = useState<string>('');
-  const [authCode, setAuthCode] = useState<string | null>(null);
+  const [refreshToken, setRefreshToken] = useState<string | null>(null);
 
   const { toast } = useToast();
   const router = useRouter();
@@ -86,14 +86,11 @@ export function Dashboard({ initialTrainees, initialPairs }: DashboardProps) {
   }, [initialTrainees, initialPairs]);
 
   useEffect(() => {
-    // Only run this on initial mount or when searchParams change.
-    // This prevents the authCode from being cleared on router.refresh()
-    const code = searchParams.get('code');
-    if (code) {
-      setAuthCode(code);
+    const token = searchParams.get('refreshToken');
+    if (token) {
+      setRefreshToken(token);
     } else if (isInitialMount.current) {
-        // If there's no code in the URL on the first load, ensure authCode is null.
-        setAuthCode(null);
+        setRefreshToken(null);
     }
     isInitialMount.current = false;
   }, [searchParams]);
@@ -145,7 +142,7 @@ export function Dashboard({ initialTrainees, initialPairs }: DashboardProps) {
   };
 
   const handleGenerateInvite = (pair: Pair) => {
-    if (!authCode) {
+    if (!refreshToken) {
       toast({
         title: 'Authentication Required',
         description: 'Please sign in with Google to generate invites and create calendar events.',
@@ -155,7 +152,7 @@ export function Dashboard({ initialTrainees, initialPairs }: DashboardProps) {
     }
     setSelectedPair(pair);
     startGeneratingTransition(async () => {
-      const result = await generateInviteAction(pair, authCode);
+      const result = await generateInviteAction(pair, refreshToken);
       if (result.emailContent) {
         setGeneratedEmail(result.emailContent);
         toast({
@@ -174,7 +171,6 @@ export function Dashboard({ initialTrainees, initialPairs }: DashboardProps) {
           variant: 'destructive',
         });
       }
-      // Re-enable button by clearing selected pair
       setSelectedPair(null);
     });
   };
@@ -397,7 +393,7 @@ export function Dashboard({ initialTrainees, initialPairs }: DashboardProps) {
                         <Button
                             className="w-full"
                             onClick={() => handleGenerateInvite(pair)}
-                            disabled={(isGenerating && selectedPair?.id === pair.id) || !authCode}
+                            disabled={(isGenerating && selectedPair?.id === pair.id) || !refreshToken}
                         >
                             {isGenerating && selectedPair?.id === pair.id ? (
                             <Loader2 className="mr-2 h-4 w-4 animate-spin" />

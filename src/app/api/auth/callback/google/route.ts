@@ -25,11 +25,14 @@ export async function GET(request: Request) {
     });
     const { data: userInfo } = await oauth2.userinfo.get();
 
-    // Redirect to the dashboard with user info and auth code in query parameters
+    // Redirect to the dashboard with user info and refresh token in query parameters
     const redirectUrl = new URL('/', request.url);
     if (userInfo.name) redirectUrl.searchParams.set('name', userInfo.name);
     if (userInfo.email) redirectUrl.searchParams.set('email', userInfo.email);
-    if (code) redirectUrl.searchParams.set('code', code); // Pass the code back
+    // Important: Pass the refresh_token if it exists.
+    if (tokens.refresh_token) {
+      redirectUrl.searchParams.set('refreshToken', tokens.refresh_token);
+    }
 
     return NextResponse.redirect(redirectUrl);
   } catch (error) {

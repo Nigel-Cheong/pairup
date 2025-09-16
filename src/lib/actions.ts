@@ -179,13 +179,14 @@ export async function matchTraineesAction(): Promise<{ success: boolean; message
   }
 }
 
-export async function generateInviteAction(pair: Pair, authCode: string): Promise<{ emailContent: string | null; error: string | null; calendarEventUrl?: string; }> {
+export async function generateInviteAction(pair: Pair, refreshToken: string): Promise<{ emailContent: string | null; error: string | null; calendarEventUrl?: string; }> {
   try {
-    // 1. Get OAuth2 Client and set credentials
+    // 1. Get OAuth2 Client and set credentials from refresh token
     const oAuth2Client = getOAuth2Client();
-    const { tokens } = await oAuth2Client.getToken(authCode);
-    oAuth2Client.setCredentials(tokens);
-
+    oAuth2Client.setCredentials({ refresh_token: refreshToken });
+    
+    // The access token will be automatically refreshed if it's expired.
+    
     // 2. Create Calendar API client
     const calendar = google.calendar({ version: 'v3', auth: oAuth2Client });
 
@@ -196,6 +197,11 @@ export async function generateInviteAction(pair: Pair, authCode: string): Promis
     const nextWednesday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + daysUntilWednesday);
     nextWednesday.setHours(14, 0, 0, 0); // 2:00 PM
     
+    // If it's already past 2pm on Wednesday, schedule for next week's Wednesday
+    if (daysUntilWednesday === 0 && now.getHours() >= 14) {
+      nextWednesday.setDate(nextWednesday.getDate() + 7);
+    }
+
     const eventStartTime = nextWednesday.toISOString();
     const eventEndTime = new Date(nextWednesday.getTime() + 60 * 60 * 1000).toISOString(); // 1 hour later
 
