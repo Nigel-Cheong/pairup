@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useTransition, useEffect } from 'react';
+import { useState, useMemo, useTransition, useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   seedDatabase,
@@ -75,10 +75,10 @@ export function Dashboard({ initialTrainees, initialPairs }: DashboardProps) {
   const [generatedEmail, setGeneratedEmail] = useState<string>('');
   const [authCode, setAuthCode] = useState<string | null>(null);
 
-
   const { toast } = useToast();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const isInitialMount = useRef(true);
 
   useEffect(() => {
     setTrainees(initialTrainees);
@@ -86,12 +86,17 @@ export function Dashboard({ initialTrainees, initialPairs }: DashboardProps) {
   }, [initialTrainees, initialPairs]);
 
   useEffect(() => {
+    // Only run this on initial mount or when searchParams change.
+    // This prevents the authCode from being cleared on router.refresh()
     const code = searchParams.get('code');
     if (code) {
       setAuthCode(code);
+    } else if (isInitialMount.current) {
+        // If there's no code in the URL on the first load, ensure authCode is null.
+        setAuthCode(null);
     }
+    isInitialMount.current = false;
   }, [searchParams]);
-
 
   const handleRefresh = () => {
     router.refresh();
@@ -168,8 +173,9 @@ export function Dashboard({ initialTrainees, initialPairs }: DashboardProps) {
           description: result.error || 'Failed to generate email or create calendar event.',
           variant: 'destructive',
         });
-        setSelectedPair(null);
       }
+      // Re-enable button by clearing selected pair
+      setSelectedPair(null);
     });
   };
 
