@@ -1,23 +1,53 @@
 'use client';
 
-import { useSearchParams } from 'next/navigation';
+import { useState, useEffect } from 'react';
+import type { User } from 'firebase/auth';
+import { auth, googleProvider } from '@/lib/firebase';
+import { signInWithPopup, signOut, onAuthStateChanged, GoogleAuthProvider } from 'firebase/auth';
 import { PairUpIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
-import { getGoogleAuthUrlAction } from "@/lib/actions";
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { LogOut } from 'lucide-react';
 
-export function Header() {
-  const searchParams = useSearchParams();
-  const userName = searchParams.get('name');
-  const userEmail = searchParams.get('email');
+interface HeaderProps {
+  onUserChanged: (user: User | null) => void;
+}
+
+export function Header({ onUserChanged }: HeaderProps) {
+  const [user, setUser] = useState<User | null>(auth.currentUser);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      setUser(currentUser);
+      onUserChanged(currentUser);
+    });
+    return () => unsubscribe();
+  }, [onUserChanged]);
 
   const handleSignIn = async () => {
-    const result = await getGoogleAuthUrlAction();
-    if (result.url) {
-      window.location.href = result.url;
-    } else {
-      console.error("Could not get Google Auth URL:", result.error);
-      // Optionally show a toast to the user
+    try {
+      // Add required scopes for Google Calendar
+      googleProvider.addScope('https://www.googleapis.com/auth/calendar.events');
+      const result = await signInWithPopup(auth, googleProvider);
+      // The user object is automatically handled by onAuthStateChanged
+    } catch (error) {
+      console.error("Error signing in with Google:", error);
+    }
+  };
+
+  const handleSignOut = async () => {
+    try {
+      await signOut(auth);
+    } catch (error) {
+      console.error("Error signing out:", error);
     }
   };
 
@@ -30,13 +60,32 @@ export function Header() {
         </h1>
       </div>
       <div className="ml-auto">
-        {userName ? (
-          <div className="flex items-center gap-3">
-            <span className="text-sm font-medium text-foreground">Welcome, {userName.split(' ')[0]}</span>
-            <Avatar className="h-8 w-8">
-              <AvatarFallback>{userName.charAt(0)}</AvatarFallback>
-            </Avatar>
-          </div>
+        {user ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" className="relative h-8 w-8 rounded-full">
+                <Avatar className="h-9 w-9">
+                  <AvatarImage src={user.photoURL || ''} alt={user.displayName || 'User'} />
+                  <AvatarFallback>{user.displayName?.charAt(0)}</AvatarFallback>
+                </Avatar>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent className="w-56" align="end" forceMount>
+              <DropdownMenuLabel className="font-normal">
+                <div className="flex flex-col space-y-1">
+                  <p className="text-sm font-medium leading-none">{user.displayName}</p>
+                  <p className="text-xs leading-none text-muted-foreground">
+                    {user.email}
+                  </p>
+                </div>
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={handleSignOut}>
+                <LogOut className="mr-2 h-4 w-4" />
+                <span>Log out</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         ) : (
           <Button variant="outline" onClick={handleSignIn}>Sign in with Google</Button>
         )}
@@ -44,3 +93,5 @@ export function Header() {
     </header>
   );
 }
+
+    

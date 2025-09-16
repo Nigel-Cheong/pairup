@@ -13,32 +13,11 @@ import {
   limit,
   addDoc,
 } from 'firebase/firestore';
-import { getOAuth2Client } from './google';
 import { google } from 'googleapis';
+import { getOAuth2ClientWithToken } from './google-server';
 
 const TRAINEES_COLLECTION = 'users';
 const PAIRS_COLLECTION = 'pairs';
-
-// --- Authentication ---
-
-export async function getGoogleAuthUrlAction(): Promise<{ url?: string; error?: string; }> {
-  try {
-    const oAuth2Client = getOAuth2Client();
-    const authUrl = oAuth2Client.generateAuthUrl({
-      access_type: 'offline', // 'offline' gets you a refresh token
-      prompt: 'consent', // Force consent screen to get refresh token every time.
-      scope: [
-        'https://www.googleapis.com/auth/calendar.events',
-        'https://www.googleapis.com/auth/userinfo.email',
-        'https://www.googleapis.com/auth/userinfo.profile',
-      ],
-    });
-    return { url: authUrl };
-  } catch (error) {
-    console.error('Error generating Google Auth URL:', error);
-    return { error: 'Failed to generate authentication URL.' };
-  }
-}
 
 // --- Data Seeding ---
 
@@ -179,13 +158,10 @@ export async function matchTraineesAction(): Promise<{ success: boolean; message
   }
 }
 
-export async function generateInviteAction(pair: Pair, refreshToken: string): Promise<{ emailContent: string | null; error: string | null; calendarEventUrl?: string; }> {
+export async function generateInviteAction(pair: Pair, idToken: string): Promise<{ emailContent: string | null; error: string | null; calendarEventUrl?: string; }> {
   try {
-    // 1. Get OAuth2 Client and set credentials from refresh token
-    const oAuth2Client = getOAuth2Client();
-    oAuth2Client.setCredentials({ refresh_token: refreshToken });
-    
-    // The access token will be automatically refreshed if it's expired.
+    // 1. Get OAuth2 Client with the user's token
+    const oAuth2Client = await getOAuth2ClientWithToken(idToken);
     
     // 2. Create Calendar API client
     const calendar = google.calendar({ version: 'v3', auth: oAuth2Client });
@@ -249,3 +225,5 @@ export async function generateInviteAction(pair: Pair, refreshToken: string): Pr
     return { emailContent: null, error: `Failed to generate invite or create event: ${error instanceof Error ? error.message : 'Unknown error'}` };
   }
 }
+
+    

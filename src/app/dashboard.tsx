@@ -1,13 +1,13 @@
 'use client';
 
-import { useState, useMemo, useTransition, useEffect, useRef } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useState, useMemo, useTransition, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import type { User } from 'firebase/auth';
 import {
   seedDatabase,
   matchTraineesAction,
   generateInviteAction,
   clearData,
-  getTrainees
 } from '@/lib/actions';
 import type { Trainee, Pair } from '@/types';
 import { useToast } from '@/hooks/use-toast';
@@ -57,9 +57,10 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 interface DashboardProps {
   initialTrainees: Trainee[];
   initialPairs: Pair[];
+  user: User | null;
 }
 
-export function Dashboard({ initialTrainees, initialPairs }: DashboardProps) {
+export function Dashboard({ initialTrainees, initialPairs, user }: DashboardProps) {
   const [trainees, setTrainees] = useState<Trainee[]>(initialTrainees);
   const [pairs, setPairs] = useState<Pair[]>(initialPairs);
   const [searchTerm, setSearchTerm] = useState('');
@@ -73,27 +74,14 @@ export function Dashboard({ initialTrainees, initialPairs }: DashboardProps) {
   const [isClearing, startClearingTransition] = useTransition();
   const [selectedPair, setSelectedPair] = useState<Pair | null>(null);
   const [generatedEmail, setGeneratedEmail] = useState<string>('');
-  const [refreshToken, setRefreshToken] = useState<string | null>(null);
-
+  
   const { toast } = useToast();
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const isInitialMount = useRef(true);
 
   useEffect(() => {
     setTrainees(initialTrainees);
     setPairs(initialPairs);
   }, [initialTrainees, initialPairs]);
-
-  useEffect(() => {
-    const token = searchParams.get('refreshToken');
-    if (token) {
-      setRefreshToken(token);
-    } else if (isInitialMount.current) {
-        setRefreshToken(null);
-    }
-    isInitialMount.current = false;
-  }, [searchParams]);
 
   const handleRefresh = () => {
     router.refresh();
@@ -141,8 +129,8 @@ export function Dashboard({ initialTrainees, initialPairs }: DashboardProps) {
     });
   };
 
-  const handleGenerateInvite = (pair: Pair) => {
-    if (!refreshToken) {
+  const handleGenerateInvite = async (pair: Pair) => {
+    if (!user) {
       toast({
         title: 'Authentication Required',
         description: 'Please sign in with Google to generate invites and create calendar events.',
@@ -150,9 +138,12 @@ export function Dashboard({ initialTrainees, initialPairs }: DashboardProps) {
       });
       return;
     }
+
+    const idToken = await user.getIdToken();
     setSelectedPair(pair);
+
     startGeneratingTransition(async () => {
-      const result = await generateInviteAction(pair, refreshToken);
+      const result = await generateInviteAction(pair, idToken);
       if (result.emailContent) {
         setGeneratedEmail(result.emailContent);
         toast({
@@ -393,7 +384,7 @@ export function Dashboard({ initialTrainees, initialPairs }: DashboardProps) {
                         <Button
                             className="w-full"
                             onClick={() => handleGenerateInvite(pair)}
-                            disabled={(isGenerating && selectedPair?.id === pair.id) || !refreshToken}
+                            disabled={(isGenerating && selectedPair?.id === pair.id) || !user}
                         >
                             {isGenerating && selectedPair?.id === pair.id ? (
                             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -456,3 +447,5 @@ export function Dashboard({ initialTrainees, initialPairs }: DashboardProps) {
     </>
   );
 }
+
+    
