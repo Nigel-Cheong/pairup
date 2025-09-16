@@ -14,6 +14,7 @@ import {
   addDoc,
 } from 'firebase/firestore';
 import { getOAuth2Client } from './google';
+import { google } from 'googleapis';
 
 const TRAINEES_COLLECTION = 'users';
 const PAIRS_COLLECTION = 'pairs';
@@ -25,10 +26,11 @@ export async function getGoogleAuthUrlAction(): Promise<{ url?: string; error?: 
     const oAuth2Client = getOAuth2Client();
     const authUrl = oAuth2Client.generateAuthUrl({
       access_type: 'offline', // 'offline' gets you a refresh token
-      prompt: 'consent', // Force consent screen to get refresh token every time. Remove in production.
+      prompt: 'consent', // Force consent screen to get refresh token every time.
       scope: [
         'https://www.googleapis.com/auth/calendar.events',
         'https://www.googleapis.com/auth/userinfo.email',
+        'https://www.googleapis.com/auth/userinfo.profile',
       ],
     });
     return { url: authUrl };
@@ -177,17 +179,67 @@ export async function matchTraineesAction(): Promise<{ success: boolean; message
   }
 }
 
-export async function generateInviteAction(pair: Pair): Promise<{ emailContent: string | null; error: string | null; }> {
+export async function generateInviteAction(pair: Pair, authCode: string): Promise<{ emailContent: string | null; error: string | null; calendarEventUrl?: string; }> {
   try {
-    const result = await generateCustomizedEmailInvitations({
+    // 1. Get OAuth2 Client and set credentials
+    const oAuth2Client = getOAuth2Client();
+    const { tokens } = await oAuth2Client.getToken(authCode);
+    oAuth2Client.setCredentials(tokens);
+
+    // 2. Create Calendar API client
+    const calendar = google.calendar({ version: 'v3', auth: oAuth2Client });
+
+    // 3. Calculate event time (next Wednesday 2pm)
+    const now = new Date();
+    const dayOfWeek = now.getDay(); // Sunday - 0, Wednesday - 3
+    const daysUntilWednesday = (3 - dayOfWeek + 7) % 7;
+    const nextWednesday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + daysUntilWednesday);
+    nextWednesday.setHours(14, 0, 0, 0); // 2:00 PM
+    
+    const eventStartTime = nextWednesday.toISOString();
+    const eventEndTime = new Date(nextWednesday.getTime() + 60 * 60 * 1000).toISOString(); // 1 hour later
+
+    // 4. Create the calendar event
+    const event = {
+      summary: 'Coffee Chat',
+      description: `A friendly meet-up between ${pair.traineeA.name} and ${pair.traineeB.name}.`,
+      start: {
+        dateTime: eventStartTime,
+        timeZone: 'America/Los_Angeles', // You might want to make this dynamic
+      },
+      end: {
+        dateTime: eventEndTime,
+        timeZone: 'America/Los_Angeles',
+      },
+      attendees: [
+        { email: pair.traineeA.email },
+        { email: pair.traineeB.email },
+      ],
+      reminders: {
+        useDefault: true,
+      },
+    };
+
+    const createdEvent = await calendar.events.insert({
+      calendarId: 'primary',
+      requestBody: event,
+    });
+
+    // 5. Generate email invite using Genkit
+    const emailResult = await generateCustomizedEmailInvitations({
       traineeAName: pair.traineeA.name,
       traineeAEmail: pair.traineeA.email,
       traineeBName: pair.traineeB.name,
       traineeBEmail: pair.traineeB.email,
     });
-    return { emailContent: result.emailContent, error: null };
+
+    return {
+      emailContent: emailResult.emailContent,
+      error: null,
+      calendarEventUrl: createdEvent.data.htmlLink || undefined,
+    };
   } catch (error) {
-    console.error('Error generating invite:', error);
-    return { emailContent: null, error: `Failed to generate invite: ${error instanceof Error ? error.message : 'Unknown error'}` };
+    console.error('Error in generateInviteAction:', error);
+    return { emailContent: null, error: `Failed to generate invite or create event: ${error instanceof Error ? error.message : 'Unknown error'}` };
   }
 }

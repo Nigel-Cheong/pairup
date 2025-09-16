@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo, useTransition, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   seedDatabase,
   matchTraineesAction,
@@ -50,6 +50,7 @@ import {
   PlusCircle,
   Wand2,
   Trash2,
+  CalendarPlus,
 } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 
@@ -72,14 +73,24 @@ export function Dashboard({ initialTrainees, initialPairs }: DashboardProps) {
   const [isClearing, startClearingTransition] = useTransition();
   const [selectedPair, setSelectedPair] = useState<Pair | null>(null);
   const [generatedEmail, setGeneratedEmail] = useState<string>('');
+  const [authCode, setAuthCode] = useState<string | null>(null);
+
 
   const { toast } = useToast();
   const router = useRouter();
+  const searchParams = useSearchParams();
 
   useEffect(() => {
     setTrainees(initialTrainees);
     setPairs(initialPairs);
   }, [initialTrainees, initialPairs]);
+
+  useEffect(() => {
+    const code = searchParams.get('code');
+    if (code) {
+      setAuthCode(code);
+    }
+  }, [searchParams]);
 
 
   const handleRefresh = () => {
@@ -129,15 +140,32 @@ export function Dashboard({ initialTrainees, initialPairs }: DashboardProps) {
   };
 
   const handleGenerateInvite = (pair: Pair) => {
+    if (!authCode) {
+      toast({
+        title: 'Authentication Required',
+        description: 'Please sign in with Google to generate invites and create calendar events.',
+        variant: 'destructive',
+      });
+      return;
+    }
     setSelectedPair(pair);
     startGeneratingTransition(async () => {
-      const result = await generateInviteAction(pair);
+      const result = await generateInviteAction(pair, authCode);
       if (result.emailContent) {
         setGeneratedEmail(result.emailContent);
+        toast({
+          title: 'Calendar Event Created!',
+          description: 'A "Coffee Chat" event has been added to your Google Calendar.',
+          action: (
+             <a href={result.calendarEventUrl} target="_blank" rel="noopener noreferrer">
+               <Button variant="outline">View Event</Button>
+            </a>
+          ),
+        });
       } else {
         toast({
           title: 'Error',
-          description: result.error || 'Failed to generate email.',
+          description: result.error || 'Failed to generate email or create calendar event.',
           variant: 'destructive',
         });
         setSelectedPair(null);
@@ -363,14 +391,14 @@ export function Dashboard({ initialTrainees, initialPairs }: DashboardProps) {
                         <Button
                             className="w-full"
                             onClick={() => handleGenerateInvite(pair)}
-                            disabled={isGenerating && selectedPair?.id === pair.id}
+                            disabled={(isGenerating && selectedPair?.id === pair.id) || !authCode}
                         >
                             {isGenerating && selectedPair?.id === pair.id ? (
                             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                             ) : (
-                            <Mail />
+                            <CalendarPlus />
                             )}
-                            Generate Invite
+                            Generate Invite & Event
                         </Button>
                         </CardFooter>
                     </Card>
@@ -401,7 +429,7 @@ export function Dashboard({ initialTrainees, initialPairs }: DashboardProps) {
           <DialogHeader>
             <DialogTitle>Generated Email Invitation</DialogTitle>
             <DialogDescription>
-              Review the generated email below. Click send to deliver it.
+              Review the generated email below. An event has been added to your calendar.
             </DialogDescription>
           </DialogHeader>
           <ScrollArea className="max-h-[50vh] rounded-md border p-4">
